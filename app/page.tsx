@@ -177,19 +177,17 @@ export default function RandomNameSelector() {
     const newTeams: Team[] = []
     for (let i = 0; i < shuffled.length; i += memberCount) {
       const teamMembers = shuffled.slice(i, i + memberCount)
-      // Only add complete teams (skip incomplete ones at the end)
-      if (teamMembers.length === memberCount) {
-        newTeams.push({
-          id: newTeams.length + 1,
-          members: teamMembers,
-        })
-      }
+      // Add all teams, including incomplete ones at the end
+      newTeams.push({
+        id: newTeams.length + 1,
+        members: teamMembers,
+      })
     }
 
     if (newTeams.length === 0) {
       toast({
         title: "Cannot create teams",
-        description: `No complete teams can be formed with ${memberCount} members per team.`,
+        description: `No teams could be formed.`,
         variant: "destructive",
       })
       return
@@ -198,9 +196,12 @@ export default function RandomNameSelector() {
     setTeams(newTeams)
     setMode("team")
 
+    const lastTeamSize = newTeams[newTeams.length - 1].members.length
+    const hasIncompleteTeam = lastTeamSize < memberCount
+
     toast({
       title: "Teams created!",
-      description: `Successfully created ${newTeams.length} teams with ${memberCount} members each.`,
+      description: `Successfully created ${newTeams.length} teams. ${hasIncompleteTeam ? `Last team has ${lastTeamSize} members.` : `All teams have ${memberCount} members.`}`,
     })
   }
 
