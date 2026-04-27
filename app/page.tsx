@@ -17,12 +17,20 @@ interface SelectedPair {
   round: number
 }
 
+interface Team {
+  id: number
+  members: string[]
+}
+
 export default function RandomNameSelector() {
   const [allNames, setAllNames] = useState<string[]>([])
   const [remainingNames, setRemainingNames] = useState<string[]>([])
   const [selectedPairs, setSelectedPairs] = useState<SelectedPair[]>([])
   const [currentPair, setCurrentPair] = useState<SelectedPair | null>(null)
   const [isUploading, setIsUploading] = useState(false)
+  const [teamMemberCount, setTeamMemberCount] = useState<string>("")
+  const [teams, setTeams] = useState<Team[]>([])
+  const [mode, setMode] = useState<"pair" | "team">("pair")
   const { toast } = useToast()
 
   const parseCSV = (text: string): string[] => {
@@ -66,6 +74,8 @@ export default function RandomNameSelector() {
         setRemainingNames([...names])
         setSelectedPairs([])
         setCurrentPair(null)
+        setTeams([])
+        setTeamMemberCount("")
 
         toast({
           title: "Success",
@@ -139,11 +149,70 @@ export default function RandomNameSelector() {
     })
   }
 
+  const createTeams = () => {
+    const memberCount = parseInt(teamMemberCount, 10)
+
+    if (!teamMemberCount || isNaN(memberCount) || memberCount < 1) {
+      toast({
+        title: "Invalid input",
+        description: "Please enter a valid number of team members.",
+        variant: "destructive",
+      })
+      return
+    }
+
+    if (memberCount > allNames.length) {
+      toast({
+        title: "Not enough names",
+        description: `You need at least ${memberCount} names to create a team with ${memberCount} members.`,
+        variant: "destructive",
+      })
+      return
+    }
+
+    // Shuffle names
+    const shuffled = [...allNames].sort(() => Math.random() - 0.5)
+
+    // Create teams
+    const newTeams: Team[] = []
+    for (let i = 0; i < shuffled.length; i += memberCount) {
+      const teamMembers = shuffled.slice(i, i + memberCount)
+      // Add all teams, including incomplete ones at the end
+      newTeams.push({
+        id: newTeams.length + 1,
+        members: teamMembers,
+      })
+    }
+
+    if (newTeams.length === 0) {
+      toast({
+        title: "Cannot create teams",
+        description: `No teams could be formed.`,
+        variant: "destructive",
+      })
+      return
+    }
+
+    setTeams(newTeams)
+    setMode("team")
+
+    const lastTeamSize = newTeams[newTeams.length - 1].members.length
+    const hasIncompleteTeam = lastTeamSize < memberCount
+
+    toast({
+      title: "Teams created!",
+      description: `Successfully created ${newTeams.length} teams. ${hasIncompleteTeam ? `Last team has ${lastTeamSize} members.` : `All teams have ${memberCount} members.`}`,
+    })
+  }
+
   const resetApp = () => {
     setAllNames([])
     setRemainingNames([])
     setSelectedPairs([])
     setCurrentPair(null)
+    setTeams([])
+    setTeamMemberCount("")
+    setMode("pair")
   }
 
   return (
@@ -154,6 +223,73 @@ export default function RandomNameSelector() {
           <h2 className="text-2xl font-semibold text-gray-700">SLGS Quiz Contest</h2>
           <p className="text-gray-600">Upload a CSV/Excel file and randomly select pairs of names</p>
         </div>
+
+        {/* Mode Selection - Show when names are loaded */}
+        {allNames.length > 0 && teams.length === 0 && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Select Mode</CardTitle>
+              <CardDescription>Choose how you want to divide the attendees</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="flex gap-4">
+                <Button
+                  onClick={() => setMode("pair")}
+                  variant={mode === "pair" ? "default" : "outline"}
+                  className="flex-1"
+                >
+                  <Users className="h-4 w-4 mr-2" />
+                  Random Pairs
+                </Button>
+                <Button
+                  onClick={() => setMode("team")}
+                  variant={mode === "team" ? "default" : "outline"}
+                  className="flex-1"
+                >
+                  <Users className="h-4 w-4 mr-2" />
+                  Create Teams
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Team Creation Section */}
+        {allNames.length > 0 && teams.length === 0 && mode === "team" && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Create Teams</CardTitle>
+              <CardDescription>
+                Enter the number of members per team. Teams will be created automatically.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-4">
+                <div>
+                  <Label htmlFor="team-size">Number of Team Members</Label>
+                  <div className="flex gap-2 mt-2">
+                    <Input
+                      id="team-size"
+                      type="number"
+                      min="1"
+                      max={allNames.length}
+                      value={teamMemberCount}
+                      onChange={(e) => setTeamMemberCount(e.target.value)}
+                      placeholder="e.g., 3"
+                      className="flex-1"
+                    />
+                    <Button onClick={createTeams} size="lg">
+                      Create Teams
+                    </Button>
+                  </div>
+                  <p className="text-sm text-gray-500 mt-2">
+                    You have {allNames.length} total names loaded.
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         {/* File Upload Section - Only show when no names are loaded */}
         {allNames.length === 0 && (
@@ -195,8 +331,53 @@ export default function RandomNameSelector() {
           </Card>
         )}
 
-        {/* Selection Section */}
-        {allNames.length > 0 && (
+        {/* Teams Display Section */}
+        {teams.length > 0 && (
+          <div className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle>Teams Created</CardTitle>
+                <CardDescription>All teams have been divided and are ready to go!</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                  {teams.map((team) => (
+                    <Card key={team.id} className="bg-gradient-to-br from-blue-50 to-indigo-50 border-indigo-200">
+                      <CardHeader className="pb-3">
+                        <CardTitle className="text-lg text-indigo-700">Team {team.id}</CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="space-y-2">
+                          {team.members.map((member, idx) => (
+                            <div
+                              key={`${team.id}-${idx}`}
+                              className="flex items-center gap-2 p-2 bg-white rounded border border-indigo-100"
+                            >
+                              <Badge variant="secondary" className="min-w-fit">
+                                {idx + 1}
+                              </Badge>
+                              <span className="font-medium text-gray-700">{member}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+
+            <div className="flex gap-3">
+              <Button onClick={resetApp} variant="outline" className="flex-1">
+                <RotateCcw className="h-4 w-4 mr-2" />
+                Reset & Create New
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* Selection Section - Pair Mode */}
+        {allNames.length > 0 && teams.length === 0 && mode === "pair" && (
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
